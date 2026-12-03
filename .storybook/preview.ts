@@ -11,10 +11,10 @@ const preview: Preview = {
       },
     },
     backgrounds: {
-      default: 'cloudfo-dark',
+      default: 'dettore-dark',
       values: [
-        { name: 'cloudfo-dark', value: '#0a0f1e' },
-        { name: 'cloudfo-card', value: '#0d1526' },
+        { name: 'dettore-dark', value: '#0a0f1e' },
+        { name: 'dettore-card', value: '#0d1526' },
         { name: 'white', value: '#ffffff' },
       ],
     },

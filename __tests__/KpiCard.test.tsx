@@ -1,23 +1,24 @@
 // __tests__/KpiCard.test.tsx — Unit tests for KpiCard component
 import React from 'react';
+import { describe, it, expect } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/jest-globals';
 import KpiCard from '../src/components/KpiCard';
 import type { KPI } from '../src/lib/mockData';
 
-// Mock Recharts to avoid SVG rendering issues in jsdom
+// Type global `jest` without shadowing it so SWC/Jest hoists `jest.mock` above imports
+declare const jest: typeof import('@jest/globals').jest;
+
+// Mock Recharts to avoid SVG rendering issues in jsdom while keeping SVG children valid
 jest.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="recharts-responsive-container">{children}</div>
   ),
   AreaChart: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="recharts-area-chart">{children}</div>
+    <svg data-testid="recharts-area-chart">{children}</svg>
   ),
-  Area: () => <div data-testid="recharts-area" />,
-  Tooltip: () => <div data-testid="recharts-tooltip" />,
-  defs: () => null,
-  linearGradient: () => null,
-  stop: () => null,
+  Area: () => <g data-testid="recharts-area" />,
+  Tooltip: () => <g data-testid="recharts-tooltip" />,
 }));
 
 const mockKpi: KPI = {

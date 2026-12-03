@@ -78,7 +78,7 @@ export const kpiData: KPI[] = [
     delta: 11.4,
     trend: [98000, 112000, 105000, 128000, 143000, 158000, 147000, 162000, 175000, 188000, 210000, 234000],
     unit: '$',
-    color: '#22d3ee',
+    color: '#f59e0b',
   },
   {
     label: 'Net Profit',
@@ -86,7 +86,7 @@ export const kpiData: KPI[] = [
     delta: 17.2,
     trend: [36000, 45000, 35000, 55000, 65000, 77000, 64000, 77000, 87000, 98000, 116000, 136000],
     unit: '$',
-    color: '#10b981',
+    color: '#4cc38a',
   },
   {
     label: 'Monthly Expenses',
@@ -94,7 +94,7 @@ export const kpiData: KPI[] = [
     delta: -4.3,
     trend: [62000, 67000, 70000, 73000, 78000, 81000, 83000, 85000, 88000, 90000, 94000, 98000],
     unit: '$',
-    color: '#f43f5e',
+    color: '#e5484d',
   },
   {
     label: 'Cash Flow',
@@ -102,7 +102,7 @@ export const kpiData: KPI[] = [
     delta: 15.2,
     trend: [31000, 38000, 29000, 48000, 57000, 68000, 55000, 69000, 79000, 88000, 105000, 121000],
     unit: '$',
-    color: '#a78bfa',
+    color: '#a3a9b8',
   },
   {
     label: 'Profit Margin',
@@ -110,7 +110,7 @@ export const kpiData: KPI[] = [
     delta: 3.1,
     trend: [36.7, 40.2, 33.3, 43.0, 45.5, 48.7, 43.5, 47.5, 49.7, 52.1, 55.2, 58.1],
     unit: '%',
-    color: '#fb923c',
+    color: '#fbbf24',
   },
   {
     label: 'Burn Rate',
@@ -118,7 +118,7 @@ export const kpiData: KPI[] = [
     delta: -2.1,
     trend: [62, 67, 70, 73, 78, 81, 83, 85, 88, 90, 94, 98],
     unit: 'K',
-    color: '#38bdf8',
+    color: '#7a8296',
   },
 ];
 
@@ -129,8 +129,8 @@ export const integrations: Integration[] = [
     status: 'connected',
     lastSync: '2 minutes ago',
     recordsSynced: 14823,
-    icon: '🛍️',
-    color: '#96bf48',
+    icon: 'SH',
+    color: '#4cc38a',
     description: 'E-commerce sales, orders, refunds, and inventory tracking.',
   },
   {
@@ -139,8 +139,8 @@ export const integrations: Integration[] = [
     status: 'connected',
     lastSync: '15 minutes ago',
     recordsSynced: 8241,
-    icon: '📊',
-    color: '#13b5ea',
+    icon: 'XR',
+    color: '#f59e0b',
     description: 'Invoices, payroll, expenses, and reconciliation data.',
   },
   {
@@ -149,8 +149,8 @@ export const integrations: Integration[] = [
     status: 'syncing',
     lastSync: 'In progress...',
     recordsSynced: 21056,
-    icon: '📒',
-    color: '#2ca01c',
+    icon: 'QB',
+    color: '#a3a9b8',
     description: 'Full accounting suite — bills, taxes, payroll, and reports.',
   },
 ];

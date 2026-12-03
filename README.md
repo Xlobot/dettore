@@ -1,24 +1,24 @@
-# Dettore — AI-Powered Finance Management Platform
+# Dettore — Live P&L Forecasting and Ledger Intelligence
 
-> A premium, AI-driven financial platform with real-time KPIs, predictive P&L forecasting, Socket.io chatbot, and integrations with Shopify, Xero, and QuickBooks.
+> A production-hardened financial management platform with an interactive landing workbench, real-time KPIs, predictive P&L forecasting, Socket.io streaming assistant, signed session auth, and OAuth 2.0 integrations for Shopify, Xero, and QuickBooks.
 
-![Dettore Dashboard](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
+![Dettore Dashboard](https://img.shields.io/badge/Next.js-15.5-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38bdf8?style=flat-square&logo=tailwindcss)
 ![Socket.io](https://img.shields.io/badge/Socket.io-4-white?style=flat-square&logo=socket.io)
-![Clerk](https://img.shields.io/badge/Clerk-6-6c47ff?style=flat-square&logo=clerk)
 
 ---
 
 ## Features
 
-- 📊 **Interactive Dashboard** — Real-time KPI cards with sparklines, area charts, bar charts, and pie charts
-- 📈 **Predictive P&L** — Live forecast sliders (growth rate, expense rate, seasonal factors) with historical/projected overlay
-- 🤖 **AI Financial Chatbot** — Socket.io real-time streaming with markdown rendering and request cancellation
-- 🔗 **Platform Integrations** — Shopify, Xero, QuickBooks with animated connection states
-- 🔐 **Clerk Authentication** — OAuth 2.0 with demo fallback mode
-- 🧪 **Jest Unit Tests** — Full test suite for UI components
-- 📚 **Storybook** — Interactive component library
+- **Interactive Landing Page (`/`)** — Asymmetric split hero with a live 6-month P&L forecast workbench, ledger source filtering, streaming query preview, and accessible FAQ.
+- **Financial Dashboard (`/dashboard`)** — Real-time KPI cards with sparklines, revenue vs. net profit area chart, cash-flow bar chart, expense breakdown, transaction feed (`/api/ledger`), and JSON export.
+- **Predictive P&L (`/pnl`)** — Interactive 1–24 month forecast sliders (revenue growth, expense growth, seasonal factor) with disambiguated historical/forecast overlays.
+- **Ledger AI Chatbot (`/chatbot`)** — Socket.io real-time token streaming with markdown tables, per-request cancellation, query validation, and per-socket rate limiting.
+- **Platform Integrations (`/integrations`)** — OAuth 2.0 flows for **Shopify**, **Xero**, and **QuickBooks**, single-store Shopify Custom App token support, verified Shopify webhooks (`/api/webhooks/shopify`), AES-256-GCM encrypted token storage, and 1-click Demo Mode.
+- **Profile & Session Authentication (`/sign-in`, `/settings`)** — Salted `scrypt` password hashing, HMAC-SHA256 `HttpOnly` session cookies (`dettore_session`), profile editing, and a seeded **Omkar** profile (`usr_omkar`).
+- **Jest Unit & Integration Tests** — 6 test suites (`38` tests) covering UI components, forecasting math, Socket.io security/rate limiting, integrations crypto/OAuth/store, and auth.
+- **Storybook** — Component catalog for `KpiCard`.
 
 ---
 
@@ -26,15 +26,15 @@
 
 | Category | Technology |
 |----------|-----------|
-| Framework | Next.js 15 (App Router) |
+| Framework | Next.js 15.5 (App Router, SWC) |
 | Language | TypeScript 5 |
-| Styling | Tailwind CSS 3 |
+| Styling & Type | Tailwind CSS 3, IBM Plex Sans & IBM Plex Mono |
 | Charts | Recharts |
-| Real-time | Socket.io |
-| Auth | Clerk |
-| Markdown | react-markdown + remark-gfm |
+| Real-time | Socket.io + `@socket.io/redis-adapter` |
+| Auth & Crypto | Node `crypto` (`scrypt`, HMAC-SHA256 cookies, AES-256-GCM tokens) |
+| Markdown | `react-markdown` + `remark-gfm` |
 | Icons | Lucide React |
-| Testing | Jest + Testing Library |
+| Testing | Jest (`next/jest`) + Testing Library |
 | Storybook | Storybook 8 |
 
 ---
@@ -51,21 +51,39 @@ npm install
 
 ```bash
 cp .env.local.example .env.local
-# Edit .env.local and add your Clerk API keys
 ```
 
-### 3. Run the Development Server
+Optional environment variables in `.env.local`:
+- `AUTH_SESSION_SECRET` — Secret for signing `HttpOnly` session cookies (`SEED_USER_PASSWORD` sets the seeded profile password, defaulting to `Omkar@2026`).
+- `TOKEN_ENCRYPTION_KEY` — 32-byte hex key for AES-256-GCM encryption of OAuth access/refresh tokens.
+- `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` (or `SHOPIFY_SHOP_DOMAIN` + `SHOPIFY_ADMIN_ACCESS_TOKEN` for a single-store Custom App).
+- `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`.
+- `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET`, `QUICKBOOKS_ENVIRONMENT`.
 
+### 3. Run the Server
+
+Development:
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Production build & start:
+```bash
+npm run build
+npm start
+```
 
-### 4. Run Tests
+Open [http://localhost:3000](http://localhost:3000):
+- **Landing page:** `/`
+- **Sign in:** `/sign-in` (seeded profile: `omkar@dettore.ai` / `Omkar@2026`, or create a new profile)
+- **Workspace:** `/dashboard`, `/pnl`, `/integrations`, `/chatbot`, `/settings`
+
+### 4. Run Tests, Lint, and Typecheck
 
 ```bash
 npm test
+npm run lint
+npx tsc --noEmit
 ```
 
 ### 5. Launch Storybook
@@ -74,55 +92,106 @@ npm test
 npm run storybook
 ```
 
-Open [http://localhost:6006](http://localhost:6006)
+Open [http://localhost:6006](http://localhost:6006).
 
 ---
 
 ## Project Structure
 
-```
+```text
 src/
 ├── app/
-│   ├── layout.tsx          # Root layout with Clerk + Sidebar
-│   ├── page.tsx            # Main Dashboard
-│   ├── pnl/page.tsx        # Predictive P&L Workspace
-│   ├── integrations/page.tsx  # Integration Manager
-│   ├── chatbot/page.tsx    # AI Chatbot (Socket.io)
-│   └── globals.css         # Global styles
+│   ├── layout.tsx                        # Root layout and typography
+│   ├── page.tsx                          # Public Landing Page (Server Component)
+│   ├── globals.css                       # Unified Ink & Amber design tokens
+│   ├── sign-in/page.tsx                  # Profile sign-in and registration
+│   ├── (app)/
+│   │   ├── layout.tsx                    # Authenticated workspace shell + Sidebar
+│   │   ├── dashboard/page.tsx            # Financial Dashboard
+│   │   ├── pnl/page.tsx                  # Predictive P&L Workspace
+│   │   ├── integrations/page.tsx         # Shopify, Xero & QuickBooks Manager
+│   │   ├── chatbot/page.tsx              # Ledger AI Streaming Chatbot
+│   │   └── settings/page.tsx             # Profile Editor & Preferences
+│   └── api/
+│       ├── auth/{login,register,logout,me,profile}/route.ts
+│       ├── integrations/route.ts
+│       ├── integrations/[provider]/{connect,callback,sync,disconnect}/route.ts
+│       ├── webhooks/shopify/route.ts     # HMAC-verified Shopify webhook receiver
+│       ├── ledger/route.ts               # Unified synced ledger snapshot
+│       └── health/route.ts               # App Router health probe
 ├── components/
-│   ├── Sidebar.tsx         # Navigation sidebar
-│   ├── KpiCard.tsx         # KPI metric card with sparkline
-│   └── KpiCard.stories.tsx # Storybook stories
+│   ├── Sidebar.tsx                       # Authenticated workspace navigation
+│   ├── KpiCard.tsx                       # KPI metric card with sparkline
+│   ├── KpiCard.stories.tsx               # Storybook stories
+│   └── landing/
+│       ├── LandingNav.tsx                # Top navigation bar
+│       ├── HeroWorkbench.tsx             # Live 6-month P&L & ledger preview
+│       ├── AssistantPreview.tsx          # Interactive finance query preview
+│       └── FaqAccordion.tsx              # Accessible FAQ accordion
 └── lib/
-    ├── mockData.ts         # Simulated financial data
-    ├── prediction.ts       # P&L forecasting algorithms
-    └── socket-server.ts    # WebSocket server handler
+    ├── auth/{session.ts,store.ts,server.ts}
+    ├── integrations/{crypto.ts,store.ts,providers.ts}
+    ├── mockData.ts                       # Demo financial dataset
+    ├── prediction.ts                     # P&L forecasting algorithms
+    ├── socket-core.js                    # Shared Socket.io validation, rate limiting & streaming
+    └── socket-server.ts                  # Typed WebSocket server wrapper
 __tests__/
-└── KpiCard.test.tsx        # Jest unit tests
+├── auth.test.ts                          # Auth, scrypt, and Omkar profile tests
+├── integrations.test.ts                  # Crypto, HMAC, OAuth, and store tests
+├── KpiCard.test.tsx                      # KPI card component tests
+├── landing.test.tsx                      # Landing page interactive UI tests
+├── prediction.test.ts                    # P&L forecasting unit tests
+└── socket-server.test.ts                 # Socket.io security & concurrency tests
 .storybook/
-├── main.ts                 # Storybook config
-└── preview.ts              # Global decorators
-server.js                   # Custom Express + Socket.io server
+├── main.ts                               # Storybook config
+└── preview.ts                            # Global decorators
+Dockerfile                                # Multi-stage production container
+server.js                                 # Hardened Node HTTP + Socket.io server
 ```
 
 ---
 
 ## Architecture
 
-```
-Browser (Next.js)
+```text
+Browser (Next.js App Router)
     │
-    ├── HTTP  → Next.js App Router (pages, API routes)
-    └── WS    → Socket.io (real-time chatbot streaming)
+    ├── HTTP  → Next.js pages, /api/auth/*, /api/integrations/*, /api/webhooks/shopify, /api/health
+    └── WS    → Socket.io (token streaming, query validation, 20 req/min rate limit, 16 KB frame cap)
             │
-            └── Custom Express server (server.js)
-                    ├── handles: Next.js requests
-                    └── handles: Socket.io events
-                            ├── send_query
-                            ├── stream_chunk
-                            ├── stream_end
-                            └── cancel_request
+            └── Hardened Node HTTP server (server.js)
+                    ├── /healthz         → readiness & liveness probe (503 while draining)
+                    ├── Security headers → CSP, HSTS (prod), X-Frame-Options: DENY, nosniff
+                    ├── CORS allowlist   → ALLOWED_ORIGINS / NEXT_PUBLIC_APP_URL
+                    ├── Redis adapter    → optional horizontal scaling via REDIS_URL
+                    └── Graceful drain   → SIGTERM / SIGINT handler
 ```
+
+---
+
+## Production Deployment
+
+1. Configure required production environment variables (see `.env.local.example`):
+   - `AUTH_SESSION_SECRET` and `TOKEN_ENCRYPTION_KEY` (32-byte hex).
+   - `ALLOWED_ORIGINS`: comma-separated origins allowed for Socket.io CORS.
+   - `REDIS_URL`: optional Redis URL to enable `@socket.io/redis-adapter` across multiple replicas.
+   - `HOST=0.0.0.0` and `PORT=3000`.
+   - OAuth credentials for `SHOPIFY_*`, `XERO_*`, and `QUICKBOOKS_*` with callbacks pointed at `<your-origin>/api/integrations/<provider>/callback`.
+2. Build and start locally:
+   ```bash
+   npm run build
+   npm start
+   ```
+3. Or build and run with Docker:
+   ```bash
+   docker build -t dettore .
+   docker run -p 3000:3000 \
+     -e AUTH_SESSION_SECRET=replace-with-32-plus-char-secret \
+     -e TOKEN_ENCRYPTION_KEY=replace-with-64-hex-chars \
+     -e ALLOWED_ORIGINS=https://your-domain.com \
+     dettore
+   ```
+   Liveness/readiness probes are exposed at `/healthz` and `/api/health`.
 
 ---
 

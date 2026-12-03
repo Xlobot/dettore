@@ -1,8 +1,8 @@
-// server.js — Custom Express + Socket.io server wrapping Next.js
+// server.js — Production-hardened HTTP + Socket.io server wrapping Next.js
 if (typeof global !== 'undefined' && global.localStorage) {
   try {
     delete global.localStorage;
-  } catch (e) {
+  } catch {
     global.localStorage = undefined;
   }
 }
@@ -11,182 +11,181 @@ const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
 const { Server } = require('socket.io');
+const { setupSocketServer } = require('./src/lib/socket-core');
 
 const dev = process.env.NODE_ENV !== 'production';
-const hostname = 'localhost';
+const hostname = process.env.HOST || (dev ? 'localhost' : '0.0.0.0');
 const port = parseInt(process.env.PORT || '3000', 10);
 
-// ── Chatbot response bank ──────────────────────────────────────────────────
-const RESPONSES = {
-  forecast: `## P&L Forecast — Next 3 Months
+function getAllowedOrigins() {
+  if (process.env.ALLOWED_ORIGINS) {
+    return process.env.ALLOWED_ORIGINS.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+  }
+  const defaults = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    defaults.push(process.env.NEXT_PUBLIC_APP_URL.trim());
+  }
+  return defaults;
+}
 
-Based on your historical growth rate of **11.4% MoM** and seasonal factors:
-
-| Month | Revenue | Expenses | Net Profit |
-|-------|---------|----------|------------|
-| Jan   | $260K   | $103K    | $157K      |
-| Feb   | $289K   | $107K    | $182K      |
-| Mar   | $321K   | $112K    | $209K      |
-
-**Key Insights:**
-- Revenue is projected to grow **37% QoQ**
-- Profit margins should reach **65%** by March
-- Cash runway extends to **24 months** at current burn rate
-
-*Confidence interval: 85% based on 12-month historical data.*`,
-
-  shopify: `## Shopify Integration Summary
-
-Your **Shopify** store has been synced successfully:
-
-- 🛍️ **14,823 orders** synced
-- 💵 **$456,280** in gross sales this month
-- 🔄 **$12,400** in refunds processed
-- 📦 **98.2%** fulfillment rate
-
-**Top performing categories:**
-1. Electronics — $142K
-2. Apparel — $98K
-3. Home & Garden — $76K
-
-Last sync: **2 minutes ago**`,
-
-  expenses: `## Expense Breakdown — Current Month
-
-Total Expenses: **$98,000**
-
-| Category | Amount | % of Total |
-|----------|--------|------------|
-| Payroll | $42,000 | 42.9% |
-| Marketing | $18,500 | 18.9% |
-| Infrastructure | $12,200 | 12.4% |
-| Legal & Compliance | $8,400 | 8.6% |
-| SaaS Tools | $7,100 | 7.2% |
-| Other | $9,800 | 10.0% |
-
-**Recommendation:** Marketing spend is above industry average (15%). Consider A/B testing campaign efficiency.`,
-
-  cashflow: `## Cash Flow Analysis
-
-**Current Month:** $121,000 net cash flow ✅
-
-**Trend:**
-- 3-month avg: **$84,000/month**
-- 6-month avg: **$72,000/month**
-- YoY growth: **+290%**
-
-**Upcoming obligations:**
-- Payroll (Jun 1): $42,000
-- AWS Annual Renewal (Jun 15): $38,400
-- Tax Quarterly (Jun 30): $24,500
-
-**Projected end-of-month balance:** $847,200`,
-
-  default: `I'm your **Dettore AI Finance Assistant**. I can help you with:
-
-- 📊 **Revenue & expense analysis**
-- 📈 **Profit & Loss forecasting**
-- 💰 **Cash flow optimization**
-- 🔗 **Integration insights** (Shopify, Xero, QuickBooks)
-- 📉 **KPI trend analysis**
-
-What would you like to explore today?`,
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'X-DNS-Prefetch-Control': 'off',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    dev
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: https:",
+    "connect-src 'self' ws: wss:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; '),
 };
 
-function getResponse(query) {
-  const q = query.toLowerCase();
-  if (q.includes('forecast') || q.includes('predict') || q.includes('next month') || q.includes('future') || q.includes('revenue') || q.includes('profit') || q.includes('margin')) return RESPONSES.forecast;
-  if (q.includes('shopify') || q.includes('shop') || q.includes('store') || q.includes('orders')) return RESPONSES.shopify;
-  if (q.includes('expense') || q.includes('cost') || q.includes('spend') || q.includes('payroll')) return RESPONSES.expenses;
-  if (q.includes('cash') || q.includes('flow') || q.includes('balance') || q.includes('runway')) return RESPONSES.cashflow;
-  return RESPONSES.default;
-}
-
-/** Streams text word-by-word with variable delays */
-function streamTokens(socket, requestId, text, request) {
-  return new Promise((resolve) => {
-    const words = text.split(/(\s+)/);
-    let index = 0;
-
-    function sendNext() {
-      if (request.cancelled || index >= words.length) {
-        if (request.cancelled) {
-          socket.emit('stream_cancelled', { requestId });
-        } else {
-          socket.emit('stream_end', { requestId });
-        }
-        resolve();
-        return;
-      }
-      const chunk = words[index++];
-      socket.emit('stream_chunk', { requestId, chunk });
-      const delay = chunk.trim().length === 0 ? 8 : Math.random() * 30 + 20;
-      const t = setTimeout(sendNext, delay);
-      request.timeouts.push(t);
+function applySecurityHeaders(res) {
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!res.hasHeader(key)) {
+      res.setHeader(key, value);
     }
-
-    sendNext();
-  });
+  }
+  if (!dev && !res.hasHeader('Strict-Transport-Security')) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
 }
 
-// ── Socket.io Setup ────────────────────────────────────────────────────────
-function setupSocketServer(io) {
-  const activeRequests = new Map();
+async function attachRedisAdapter(io) {
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) return null;
 
-  io.on('connection', (socket) => {
-    console.log(`[Socket.io] Client connected: ${socket.id}`);
+  const { createClient } = require('redis');
+  const { createAdapter } = require('@socket.io/redis-adapter');
 
-    socket.on('send_query', async ({ requestId, query }) => {
-      console.log(`[Socket.io] Query from ${socket.id}: "${query}"`);
-      const request = { cancelled: false, timeouts: [] };
-      activeRequests.set(requestId, request);
+  const pubClient = createClient({ url: redisUrl });
+  const subClient = pubClient.duplicate();
 
-      await new Promise((r) => setTimeout(r, 400)); // thinking delay
-      if (request.cancelled) {
-        socket.emit('stream_cancelled', { requestId });
-        activeRequests.delete(requestId);
-        return;
-      }
+  pubClient.on('error', (err) => console.error('[Redis pubClient error]', err.message));
+  subClient.on('error', (err) => console.error('[Redis subClient error]', err.message));
 
-      socket.emit('stream_start', { requestId });
-      await streamTokens(socket, requestId, getResponse(query), request);
-      activeRequests.delete(requestId);
-    });
+  await Promise.all([pubClient.connect(), subClient.connect()]);
+  io.adapter(createAdapter(pubClient, subClient));
+  console.log('   Socket.io Redis adapter connected for horizontal scaling');
 
-    socket.on('cancel_request', ({ requestId }) => {
-      const req = activeRequests.get(requestId);
-      if (req) {
-        req.cancelled = true;
-        req.timeouts.forEach(clearTimeout);
-        req.timeouts = [];
-        console.log(`[Socket.io] Cancelled: ${requestId}`);
-      }
-    });
-
-    socket.on('disconnect', () => {
-      console.log(`[Socket.io] Client disconnected: ${socket.id}`);
-    });
-  });
+  return async () => {
+    await Promise.allSettled([pubClient.quit(), subClient.quit()]);
+  };
 }
 
-// ── Next.js + HTTP Server ──────────────────────────────────────────────────
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
-app.prepare().then(() => {
+app.prepare().then(async () => {
+  let isShuttingDown = false;
+  let redisEnabled = false;
+
   const httpServer = createServer((req, res) => {
-    handle(req, res, parse(req.url, true));
+    applySecurityHeaders(res);
+    const parsedUrl = parse(req.url || '/', true);
+
+    if (parsedUrl.pathname === '/healthz') {
+      const status = isShuttingDown ? 503 : 200;
+      res.writeHead(status, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      });
+      res.end(
+        JSON.stringify({
+          status: isShuttingDown ? 'shutting_down' : 'ok',
+          uptimeSeconds: Math.floor(process.uptime()),
+          activeSockets: io.engine.clientsCount,
+          redisAdapter: redisEnabled,
+        })
+      );
+      return;
+    }
+
+    handle(req, res, parsedUrl);
   });
 
+  // Protect against slowloris / stalled requests
+  httpServer.requestTimeout = 30_000;
+  httpServer.headersTimeout = 15_000;
+  httpServer.keepAliveTimeout = 65_000;
+
+  const allowedOrigins = getAllowedOrigins();
   const io = new Server(httpServer, {
-    cors: { origin: '*', methods: ['GET', 'POST'] },
+    maxHttpBufferSize: 16 * 1024, // 16 KB max WebSocket frame payload
+    pingTimeout: 20_000,
+    pingInterval: 25_000,
+    connectionStateRecovery: {
+      maxDisconnectionDuration: 2 * 60 * 1000,
+    },
+    cors: {
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error('Origin not allowed by CORS'));
+        }
+      },
+      methods: ['GET', 'POST'],
+      credentials: true,
+    },
   });
+
+  let closeRedis = null;
+  try {
+    closeRedis = await attachRedisAdapter(io);
+    redisEnabled = Boolean(closeRedis);
+  } catch (err) {
+    console.error('[Startup] Failed to connect Redis adapter:', err.message);
+    process.exit(1);
+  }
 
   setupSocketServer(io);
 
-  httpServer.listen(port, () => {
+  httpServer.listen(port, hostname, () => {
     console.log(`\n🚀 Dettore is running at http://${hostname}:${port}`);
-    console.log(`   Socket.io WebSocket server active`);
+    console.log('   Socket.io WebSocket server active');
+    console.log(`   Allowed origins: ${allowedOrigins.join(', ')}`);
     console.log(`   Environment: ${dev ? 'development' : 'production'}\n`);
   });
+
+  const shutdown = async (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`\n[Shutdown] Received ${signal}, draining connections...`);
+
+    const forceTimer = setTimeout(() => {
+      console.error('[Shutdown] Forced exit after timeout');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+
+    io.close();
+    if (closeRedis) {
+      await closeRedis();
+    }
+    httpServer.close((err) => {
+      clearTimeout(forceTimer);
+      if (err) {
+        console.error('[Shutdown] Error closing HTTP server:', err);
+        process.exit(1);
+      }
+      console.log('[Shutdown] Clean exit');
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 });

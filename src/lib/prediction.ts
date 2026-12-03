@@ -16,6 +16,7 @@ export type ForecastParams = {
   months: number;           // number of months to forecast
   baseRevenue: number;
   baseExpenses: number;
+  startMonthIndex?: number; // 0-based month index of the last historical point
 };
 
 // Seasonal multipliers (index 0 = January)
@@ -28,6 +29,9 @@ const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
  */
 export function linearRegression(values: number[]): { slope: number; intercept: number } {
   const n = values.length;
+  if (n === 0) {
+    return { slope: 0, intercept: 0 };
+  }
   const xMean = (n - 1) / 2;
   const yMean = values.reduce((a, b) => a + b, 0) / n;
 
@@ -48,8 +52,8 @@ export function linearRegression(values: number[]): { slope: number; intercept: 
  * Generate forecast data for future months.
  */
 export function generateForecast(
-  historicalRevenue: number[],
-  historicalExpenses: number[],
+  _historicalRevenue: number[],
+  _historicalExpenses: number[],
   params: ForecastParams
 ): ForecastPoint[] {
   const {
@@ -59,13 +63,17 @@ export function generateForecast(
     months,
     baseRevenue,
     baseExpenses,
+    startMonthIndex,
   } = params;
 
-  const revRegression = linearRegression(historicalRevenue);
-  const expRegression = linearRegression(historicalExpenses);
+  if (months <= 0) {
+    return [];
+  }
 
   const result: ForecastPoint[] = [];
-  const currentMonthIndex = new Date().getMonth(); // 0-based
+  const currentMonthIndex = typeof startMonthIndex === 'number'
+    ? ((startMonthIndex % 12) + 12) % 12
+    : new Date().getMonth(); // 0-based
 
   for (let i = 1; i <= months; i++) {
     const monthIndex = (currentMonthIndex + i) % 12;
@@ -97,26 +105,59 @@ export function generateForecast(
 
 /**
  * Combine historical + forecast data for chart rendering.
+ * Disambiguates duplicate month labels so Recharts category axes and reference lines match the exact period.
  */
 export function combineHistoricalAndForecast(
   historical: { month: string; revenue: number; expenses: number; profit: number; cashFlow: number }[],
   forecast: ForecastPoint[]
 ): ForecastPoint[] {
-  const historicalPoints: ForecastPoint[] = historical.map((d) => ({
-    ...d,
-    isProjected: false,
-  }));
-  return [...historicalPoints, ...forecast];
+  const seen = new Set<string>();
+  const historicalPoints: ForecastPoint[] = historical.map((d) => {
+    seen.add(d.month);
+    return {
+      ...d,
+      isProjected: false,
+    };
+  });
+
+  const forecastPoints: ForecastPoint[] = forecast.map((d) => {
+    let label = d.month;
+    if (seen.has(label)) {
+      let suffix = 1;
+      while (seen.has(`${d.month} +${suffix}y`)) {
+        suffix++;
+      }
+      label = `${d.month} +${suffix}y`;
+    }
+    seen.add(label);
+    return {
+      ...d,
+      month: label,
+    };
+  });
+
+  return [...historicalPoints, ...forecastPoints];
 }
 
 /**
  * Calculate key forecast metrics summary.
  */
 export function calculateForecastSummary(forecast: ForecastPoint[]) {
+  if (forecast.length === 0) {
+    return {
+      totalRevenue: 0,
+      totalExpenses: 0,
+      totalProfit: 0,
+      avgMargin: '0.0',
+      peakMonth: 'N/A',
+      peakProfit: 0,
+    };
+  }
+
   const totalRevenue = forecast.reduce((sum, f) => sum + f.revenue, 0);
   const totalExpenses = forecast.reduce((sum, f) => sum + f.expenses, 0);
   const totalProfit = forecast.reduce((sum, f) => sum + f.profit, 0);
-  const avgMargin = ((totalProfit / totalRevenue) * 100).toFixed(1);
+  const avgMargin = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : '0.0';
   const peakMonth = forecast.reduce((max, f) => (f.profit > max.profit ? f : max), forecast[0]);
 
   return {
@@ -124,7 +165,7 @@ export function calculateForecastSummary(forecast: ForecastPoint[]) {
     totalExpenses,
     totalProfit,
     avgMargin,
-    peakMonth: peakMonth?.month ?? 'N/A',
-    peakProfit: peakMonth?.profit ?? 0,
+    peakMonth: peakMonth.month,
+    peakProfit: peakMonth.profit,
   };
 }

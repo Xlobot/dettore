@@ -1,267 +1,234 @@
-// src/app/page.tsx — Main Dashboard
-'use client';
-
-import { useState } from 'react';
+// src/app/page.tsx — Dettore Landing Page (Server Component with interactive client islands)
+import Link from 'next/link';
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell,
-} from 'recharts';
-import {
-  RefreshCcw, Download, ArrowUpRight, Activity,
-  DollarSign, Wallet, BarChart2, Calendar,
+  ArrowRight,
+  GitBranch,
+  Layers,
+  Lock,
+  Radio,
+  ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
-import KpiCard from '@/components/KpiCard';
-import { kpiData, monthlyData, transactions, financialSummary } from '@/lib/mockData';
-import clsx from 'clsx';
+import LandingNav from '@/components/landing/LandingNav';
+import HeroWorkbench from '@/components/landing/HeroWorkbench';
+import AssistantPreview from '@/components/landing/AssistantPreview';
+import FaqAccordion from '@/components/landing/FaqAccordion';
+import { financialSummary } from '@/lib/mockData';
+import { getCurrentUser } from '@/lib/auth/server';
 
-const CATEGORY_COLORS: Record<string, string> = {
-  revenue: '#10b981',
-  expense: '#f43f5e',
-  refund: '#fb923c',
-};
+export const dynamic = 'force-dynamic';
 
-const PIE_DATA = [
-  { name: 'Payroll', value: 42000, color: '#a78bfa' },
-  { name: 'Marketing', value: 18500, color: '#22d3ee' },
-  { name: 'Infrastructure', value: 12200, color: '#38bdf8' },
-  { name: 'Legal', value: 8400, color: '#fb923c' },
-  { name: 'SaaS', value: 7100, color: '#10b981' },
-  { name: 'Other', value: 9800, color: '#4a5a7a' },
+const CAPABILITIES = [
+  {
+    icon: Layers,
+    title: 'Unified ledger ingestion',
+    description:
+      'Normalize Shopify orders and refunds, Xero invoices, and QuickBooks payroll into one consistent monthly cash and accrual view.',
+  },
+  {
+    icon: SlidersHorizontal,
+    title: 'Compound P&L modeling',
+    description:
+      'Test revenue growth, operating expense inflation, and seasonal variance across a 1 to 24 month horizon with instant margin readouts.',
+  },
+  {
+    icon: Radio,
+    title: 'Streaming WebSocket queries',
+    description:
+      'Run token-streamed financial lookups over Socket.io with per-request cancellation, query validation, and Redis replica fan-out.',
+  },
 ];
 
-function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="px-4 py-3 rounded-xl bg-surface-card border border-surface-border shadow-card text-sm">
-      <p className="font-semibold text-text-primary mb-2">{label}</p>
-      {payload.map((p) => (
-        <p key={p.name} style={{ color: p.color }} className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
-          {p.name}: <span className="font-semibold">${(p.value / 1000).toFixed(0)}K</span>
-        </p>
-      ))}
-    </div>
-  );
-}
+const SECURITY_CONTROLS = [
+  {
+    icon: ShieldCheck,
+    title: 'Strict transport and CSP headers',
+    detail: 'HSTS, X-Frame-Options: DENY, nosniff, and locked Content-Security-Policy on every route.',
+  },
+  {
+    icon: Lock,
+    title: 'WebSocket origin and rate limits',
+    detail: 'Explicit ALLOWED_ORIGINS checks, 16 KB frame limit, and 20 req/min sliding window per socket.',
+  },
+  {
+    icon: GitBranch,
+    title: 'Multi-replica readiness',
+    detail: 'Optional REDIS_URL pub/sub adapter, /healthz drain states, and graceful SIGTERM shutdown.',
+  },
+];
 
-export default function DashboardPage() {
-  const [refreshing, setRefreshing] = useState(false);
-  const [activeRange, setActiveRange] = useState<'3M' | '6M' | '12M'>('12M');
-
-  const rangeMap = { '3M': 3, '6M': 6, '12M': 12 };
-  const filteredData = monthlyData.slice(-rangeMap[activeRange]);
-
-  const handleRefresh = () => {
-    setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1200);
-  };
+export default async function LandingPage() {
+  const user = await getCurrentUser();
 
   return (
-    <div className="space-y-8 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="page-title mb-1">Financial Dashboard</h1>
-          <p className="text-text-secondary text-sm">
-            Real-time overview · Last updated: <span className="text-brand-cyan">just now</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleRefresh}
-            className="btn-ghost"
-            id="refresh-dashboard"
-          >
-            <RefreshCcw size={15} className={clsx(refreshing && 'animate-spin')} />
-            Refresh
-          </button>
-          <button className="btn-primary" id="export-dashboard">
-            <Download size={15} />
-            Export
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#0b0d14] text-[#eef0f5]">
+      <LandingNav initialUser={user} />
 
-      {/* Financial Summary Ribbon */}
-      <div className="grid grid-cols-4 gap-4">
-        {[
-          { label: 'Annual Recurring Revenue', value: `$${(financialSummary.arr / 1000000).toFixed(2)}M`, icon: DollarSign, color: 'text-brand-cyan' },
-          { label: 'Net Worth', value: `$${(financialSummary.netWorth / 1000).toFixed(0)}K`, icon: Wallet, color: 'text-brand-emerald' },
-          { label: 'Cash Runway', value: `${financialSummary.runway} months`, icon: Calendar, color: 'text-brand-violet' },
-          { label: 'Active Customers', value: financialSummary.customerCount.toLocaleString(), icon: Activity, color: 'text-brand-orange' },
-        ].map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <div key={stat.label} className="glass-card px-5 py-4 flex items-center gap-4">
-              <div className={clsx('p-2.5 rounded-xl bg-surface-hover', stat.color)}>
-                <Icon size={18} />
+      <main className="mx-auto max-w-[1280px] px-4 sm:px-8">
+        {/* Asymmetric Split Hero */}
+        <section className="py-12 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5 space-y-6">
+              <p className="font-mono text-xs text-[#f59e0b]">
+                Shopify · Xero · QuickBooks
+              </p>
+
+              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-medium leading-[1.05] tracking-[-0.03em] text-[#eef0f5]">
+                Live P&amp;L and cash runway from your real books
+              </h1>
+
+              <p className="max-w-xl text-base sm:text-lg leading-relaxed text-[#a3a9b8]">
+                Dettore consolidates storefront sales, invoices, and payroll into one workspace so
+                finance teams can track margins and model scenarios in real time.
+              </p>
+
+              {/* Two actions max per unslop */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  href="/dashboard"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-[#f59e0b] px-5 text-sm font-medium text-[#0b0d14] hover:bg-[#fbbf24] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                >
+                  Open workspace
+                  <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+                <a
+                  href="#workbench"
+                  className="inline-flex h-12 items-center justify-center rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-5 text-sm font-medium text-[#eef0f5] hover:bg-[#232837] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                >
+                  Adjust live model
+                </a>
               </div>
-              <div>
-                <p className="text-xs text-text-muted font-medium">{stat.label}</p>
-                <p className={clsx('font-display font-bold text-xl', stat.color)}>{stat.value}</p>
-              </div>
+
+              {/* Quiet baseline ledger facts */}
+              <dl className="grid grid-cols-3 gap-4 pt-6 border-t border-[rgba(238,240,245,0.08)]">
+                <div>
+                  <dt className="text-xs text-[#7a8296]">Annual run rate</dt>
+                  <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#eef0f5]">
+                    ${(financialSummary.arr / 1_000_000).toFixed(2)}M
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[#7a8296]">Cash runway</dt>
+                  <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#eef0f5]">
+                    {financialSummary.runway} mo
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[#7a8296]">LTV / CAC</dt>
+                  <dd className="mt-1 font-mono text-lg font-medium tabular-nums text-[#4cc38a]">
+                    {(financialSummary.ltv / financialSummary.cac).toFixed(1)}x
+                  </dd>
+                </div>
+              </dl>
             </div>
-          );
-        })}
-      </div>
 
-      {/* KPI Cards */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="section-title">Key Performance Indicators</h2>
-          <span className="text-xs text-text-muted flex items-center gap-1.5">
-            <BarChart2 size={13} className="text-brand-cyan" />
-            12-month trailing
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-4" id="kpi-grid">
-          {kpiData.map((kpi) => (
-            <KpiCard key={kpi.label} kpi={kpi} />
-          ))}
-        </div>
-      </div>
-
-      {/* Revenue vs Expenses Chart */}
-      <div className="glass-card p-6">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="section-title">Revenue vs Expenses</h2>
-            <p className="text-xs text-text-muted mt-0.5">Monthly comparison with profit trend</p>
+            <div className="lg:col-span-7">
+              <HeroWorkbench />
+            </div>
           </div>
-          <div className="flex gap-1 bg-surface p-1 rounded-xl border border-surface-border">
-            {(['3M', '6M', '12M'] as const).map((range) => (
-              <button
-                key={range}
-                id={`range-${range}`}
-                onClick={() => setActiveRange(range)}
-                className={clsx(
-                  'px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-200',
-                  activeRange === range
-                    ? 'bg-brand-cyan text-surface shadow-glow-cyan'
-                    : 'text-text-muted hover:text-text-secondary'
-                )}
+        </section>
+
+        {/* Capabilities */}
+        <section className="py-20 border-t border-[rgba(238,240,245,0.08)]">
+          <div className="max-w-xl mb-10 space-y-3">
+            <p className="font-mono text-xs text-[#f59e0b]">Core workflow</p>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#eef0f5]">
+              Built for finance operators, not static spreadsheets
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {CAPABILITIES.map((cap) => {
+              const Icon = cap.icon;
+              return (
+                <div
+                  key={cap.title}
+                  className="rounded-2xl border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-6 space-y-3"
+                >
+                  <Icon size={18} strokeWidth={1.5} aria-hidden="true" className="text-[#f59e0b]" />
+                  <h3 className="text-base font-medium text-[#eef0f5]">{cap.title}</h3>
+                  <p className="text-sm leading-relaxed text-[#a3a9b8]">{cap.description}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Interactive Ledger Query Preview */}
+        <AssistantPreview />
+
+        {/* Security & Scalability Posture */}
+        <section id="security" className="py-20 border-t border-[rgba(238,240,245,0.08)]">
+          <div className="max-w-xl mb-10 space-y-3">
+            <p className="font-mono text-xs text-[#f59e0b]">Production architecture</p>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#eef0f5]">
+              Hardened HTTP, WebSocket, and container runtime
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {SECURITY_CONTROLS.map((ctrl) => {
+              const Icon = ctrl.icon;
+              return (
+                <div
+                  key={ctrl.title}
+                  className="rounded-2xl border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-6 space-y-3"
+                >
+                  <Icon size={18} strokeWidth={1.5} aria-hidden="true" className="text-[#a3a9b8]" />
+                  <h3 className="text-base font-medium text-[#eef0f5]">{ctrl.title}</h3>
+                  <p className="text-sm leading-relaxed text-[#a3a9b8]">{ctrl.detail}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <FaqAccordion />
+
+        {/* Final CTA Band */}
+        <section className="py-16 border-t border-[rgba(238,240,245,0.08)]">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-2xl border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-8">
+            <div className="space-y-2 max-w-xl">
+              <h2 className="text-2xl font-medium tracking-[-0.02em] text-[#eef0f5]">
+                Inspect the full workspace
+              </h2>
+              <p className="text-sm text-[#a3a9b8]">
+                Explore the live KPI dashboard, 24-month P&amp;L modeler, integration feed, and Socket.io assistant.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/pnl"
+                className="inline-flex h-11 items-center justify-center rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-4 text-sm font-medium text-[#eef0f5] hover:bg-[#232837] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
               >
-                {range}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={filteredData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-              <defs>
-                <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="gradProfit" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1a2540" />
-              <XAxis dataKey="month" tick={{ fill: '#8899bb', fontSize: 12 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: '#8899bb', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `$${v / 1000}K`} />
-              <Tooltip content={<CustomTooltip />} />
-              <Legend wrapperStyle={{ paddingTop: '16px', fontSize: '12px', color: '#8899bb' }} />
-              <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#22d3ee" strokeWidth={2} fill="url(#gradRevenue)" dot={false} activeDot={{ r: 4, fill: '#22d3ee' }} />
-              <Area type="monotone" dataKey="profit" name="Net Profit" stroke="#10b981" strokeWidth={2} fill="url(#gradProfit)" dot={false} activeDot={{ r: 4, fill: '#10b981' }} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Bottom Row: Bar Chart + Expense Pie + Transactions */}
-      <div className="grid grid-cols-5 gap-6">
-        {/* Monthly Bar Chart */}
-        <div className="col-span-3 glass-card p-6">
-          <h2 className="section-title mb-1">Monthly Cash Flow</h2>
-          <p className="text-xs text-text-muted mb-5">Revenue, expenses, and net cash flow</p>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }} barGap={2}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1a2540" vertical={false} />
-                <XAxis dataKey="month" tick={{ fill: '#8899bb', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: '#8899bb', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `$${v / 1000}K`} />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar dataKey="revenue" name="Revenue" fill="#22d3ee" radius={[4, 4, 0, 0]} opacity={0.85} />
-                <Bar dataKey="expenses" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} opacity={0.75} />
-                <Bar dataKey="cashFlow" name="Cash Flow" fill="#10b981" radius={[4, 4, 0, 0]} opacity={0.85} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Expense Breakdown Pie */}
-        <div className="col-span-2 glass-card p-6 flex flex-col">
-          <h2 className="section-title mb-1">Expense Breakdown</h2>
-          <p className="text-xs text-text-muted mb-4">Current month allocation</p>
-          <div className="flex-1 flex items-center justify-center">
-            <PieChart width={180} height={180}>
-              <Pie data={PIE_DATA} cx={85} cy={85} innerRadius={50} outerRadius={82} paddingAngle={3} dataKey="value">
-                {PIE_DATA.map((entry, i) => (
-                  <Cell key={i} fill={entry.color} opacity={0.85} />
-                ))}
-              </Pie>
-              <Tooltip formatter={(v: number) => `$${(v / 1000).toFixed(1)}K`} contentStyle={{ background: '#0d1526', border: '1px solid #1a2540', borderRadius: '12px', fontSize: '12px' }} />
-            </PieChart>
-          </div>
-          <div className="space-y-1.5 mt-2">
-            {PIE_DATA.slice(0, 4).map((d) => (
-              <div key={d.name} className="flex items-center gap-2 text-xs">
-                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: d.color }} />
-                <span className="text-text-secondary flex-1">{d.name}</span>
-                <span className="text-text-primary font-medium">${(d.value / 1000).toFixed(1)}K</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Transactions */}
-      <div className="glass-card p-6">
-        <div className="flex items-center justify-between mb-5">
-          <div>
-            <h2 className="section-title">Recent Transactions</h2>
-            <p className="text-xs text-text-muted mt-0.5">Across all connected platforms</p>
-          </div>
-          <button className="btn-ghost text-xs" id="view-all-transactions">
-            View All <ArrowUpRight size={13} />
-          </button>
-        </div>
-        <div className="space-y-2">
-          {transactions.slice(0, 8).map((txn) => (
-            <div
-              key={txn.id}
-              className="flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-surface-hover transition-colors duration-150 group"
-            >
-              <div className={clsx(
-                'w-2 h-2 rounded-full flex-shrink-0',
-                txn.category === 'revenue' ? 'bg-brand-emerald' :
-                txn.category === 'refund' ? 'bg-brand-orange' : 'bg-brand-rose'
-              )} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-text-primary font-medium truncate">{txn.description}</p>
-                <p className="text-xs text-text-muted">{txn.date} · {txn.source}</p>
-              </div>
-              <span className={clsx(
-                'text-sm font-semibold flex-shrink-0',
-                txn.amount > 0 ? 'text-brand-emerald' : 'text-brand-rose'
-              )}>
-                {txn.amount > 0 ? '+' : ''}${Math.abs(txn.amount).toLocaleString()}
-              </span>
-              <span className={clsx(
-                'text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0',
-                txn.status === 'completed' ? 'bg-brand-emerald/10 text-brand-emerald' :
-                txn.status === 'pending' ? 'bg-brand-orange/10 text-brand-orange' :
-                'bg-brand-rose/10 text-brand-rose'
-              )}>
-                {txn.status}
-              </span>
+                Open P&amp;L forecast
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#f59e0b] px-5 text-sm font-medium text-[#0b0d14] hover:bg-[#fbbf24] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+              >
+                Open dashboard
+                <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
             </div>
-          ))}
+          </div>
+        </section>
+      </main>
+
+      {/* Quiet Footer */}
+      <footer className="border-t border-[rgba(238,240,245,0.08)] py-10">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8 text-xs text-[#7a8296]">
+          <span>Dettore · Finance Management Platform</span>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-5">
+            <Link href="/dashboard" className="hover:text-[#eef0f5] transition-colors">Dashboard</Link>
+            <Link href="/pnl" className="hover:text-[#eef0f5] transition-colors">P&amp;L Forecast</Link>
+            <Link href="/integrations" className="hover:text-[#eef0f5] transition-colors">Integrations</Link>
+            <Link href="/chatbot" className="hover:text-[#eef0f5] transition-colors">AI Chatbot</Link>
+            <Link href="/settings" className="hover:text-[#eef0f5] transition-colors">Settings</Link>
+          </nav>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

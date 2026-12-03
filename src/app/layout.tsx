@@ -1,17 +1,16 @@
-// src/app/layout.tsx — Root layout
+// src/app/layout.tsx — Root layout with offline-safe font stack
 import type { Metadata } from 'next';
 import './globals.css';
-import Sidebar from '@/components/Sidebar';
 
 export const metadata: Metadata = {
-  title: 'Dettore — AI Finance Management Platform',
+  title: 'Dettore — Live P&L Forecasting and Ledger Intelligence',
   description:
-    'Dettore is an AI-powered finance management platform with real-time KPIs, predictive P&L analysis, Socket.io chatbot, and integrations with Shopify, Xero, and QuickBooks.',
-  keywords: 'finance, AI, KPI, P&L, Shopify, Xero, QuickBooks, financial management',
+    'Dettore unifies Shopify, Xero, and QuickBooks into real-time KPIs, scenario-driven P&L forecasts, and streaming financial analysis.',
+  keywords: 'finance, KPI, P&L forecast, cash runway, Shopify, Xero, QuickBooks, financial management',
   authors: [{ name: 'Dettore Team' }],
   openGraph: {
-    title: 'Dettore — AI Finance Management Platform',
-    description: 'AI-driven finance: real-time KPIs, predictive forecasting, and integrated financial insights.',
+    title: 'Dettore — Live P&L Forecasting and Ledger Intelligence',
+    description: 'Real-time KPIs, scenario-driven P&L projections, and unified accounting integrations.',
     type: 'website',
   },
 };
@@ -27,15 +26,8 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body className="hero-bg min-h-screen">
-        <div className="flex min-h-screen">
-          <Sidebar />
-          <main className="flex-1 ml-64 min-h-screen">
-            <div className="px-8 py-8 max-w-7xl">
-              {children}
-            </div>
-          </main>
-        </div>
+      <body className="min-h-screen bg-[#0b0d14] text-[#eef0f5] font-sans antialiased">
+        {children}
       </body>
     </html>
   );
