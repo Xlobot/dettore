@@ -9,6 +9,32 @@
 
 ---
 
+## Live Demo & Screenshots
+
+![Dettore Live Walkthrough Preview](./docs/demo.gif)
+
+> **Full 2-minute walkthrough video (1280×720 MP4):** [Watch or download `docs/demo.mp4`](./docs/demo.mp4)
+
+### Screenshots
+
+| Landing Hero & Live Workbench | Expansion Scenario & Month Inspection |
+|---|---|
+| ![Landing Hero](./docs/screenshots/01-landing-hero.png) | ![Hero Workbench Expansion](./docs/screenshots/02-workbench-expansion.png) |
+
+| Omkar Sign-In (`/sign-in`) | Financial Dashboard (`/dashboard`) |
+|---|---|
+| ![Sign In](./docs/screenshots/06-sign-in-omkar.png) | ![Dashboard KPIs](./docs/screenshots/07-dashboard-kpis.png) |
+
+| Predictive P&L Forecast (`/pnl`) | Integrations Manager (`/integrations`) |
+|---|---|
+| ![Predictive P&L](./docs/screenshots/09-pnl-forecast.png) | ![Integrations](./docs/screenshots/10-integrations.png) |
+
+| Ledger AI Streaming (`/chatbot`) | Signed-In Profile Settings (`/settings`) |
+|---|---|
+| ![Ledger AI Chatbot](./docs/screenshots/11-ledger-ai-chat.png) | ![Profile Settings](./docs/screenshots/12-settings-profile.png) |
+
+---
+
 ## Features
 
 - **Interactive Landing Page (`/`)** — Asymmetric split hero with a live 6-month P&L forecast workbench, ledger source filtering, streaming query preview, and accessible FAQ.
@@ -145,6 +171,10 @@ __tests__/
 .storybook/
 ├── main.ts                               # Storybook config
 └── preview.ts                            # Global decorators
+docs/
+├── demo.mp4                              # 2-minute narrated walkthrough video
+├── demo.gif                              # Looping README preview GIF
+└── screenshots/                          # 12 verified walkthrough screenshots
 Dockerfile                                # Multi-stage production container
 server.js                                 # Hardened Node HTTP + Socket.io server
 ```
